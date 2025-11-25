@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LLM Banking App Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f5f7fb;
+    }
+    h1, h2 {
+      text-align: center;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #ffffff;
+      padding: 15px 20px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 18px;
+    }
+    label {
+      display: block;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 6px 8px;
+      margin-top: 4px;
+      box-sizing: border-box;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+    button {
+      margin-top: 10px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      background: #2563eb;
+      color: #fff;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    .row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .row .card {
+      flex: 1 1 300px;
+    }
+    pre {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 10px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+    .small {
+      font-size: 12px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>LLM Banking App Demo</h1>
+    <p class="small">
+      Backend: FastAPI at <code>http://localhost:8000</code> • This is a demo, not real banking.
+    </p>
+
+    <div class="row">
+      <!-- Register User -->
+      <div class="card">
+        <h2>1. Register User</h2>
+        <label>Username
+          <input id="reg-username" placeholder="sirisha" />
+        </label>
+        <label>Password
+          <input id="reg-password" type="password" placeholder="test1234" />
+        </label>
+        <button onclick="registerUser()">Register</button>
+        <p class="small">Returned user ID will be shown below and reused for accounts.</p>
+        <pre id="reg-result"></pre>
+      </div>
+
+      <!-- Create Account -->
+      <div class="card">
+        <h2>2. Create Account</h2>
+        <label>User ID
+          <input id="acc-user-id" placeholder="1" />
+        </label>
+        <label>Account Name
+          <input id="acc-name" placeholder="Savings" />
+        </label>
+        <label>Initial Balance
+          <input id="acc-balance" type="number" placeholder="2000" />
+        </label>
+        <button onclick="createAccount()">Create Account</button>
+        <p class="small">Account ID from response will be needed for transfers & chat.</p>
+        <pre id="acc-result"></pre>
+      </div>
+    </div>
+
+    <div class="row">
+      <!-- Transfer -->
+      <div class="card">
+        <h2>3. Transfer Money</h2>
+        <label>From Account ID
+          <input id="tr-from" placeholder="1" />
+        </label>
+        <label>To Account ID
+          <input id="tr-to" placeholder="2" />
+        </label>
+        <label>Amount
+          <input id="tr-amount" type="number" placeholder="250" />
+        </label>
+        <label>Description
+          <input id="tr-desc" placeholder="Groceries" />
+        </label>
+        <button onclick="transfer()">Transfer</button>
+        <pre id="tr-result"></pre>
+      </div>
+
+      <!-- Account details -->
+      <div class="card">
+        <h2>4. Get Account Details</h2>
+        <label>Account ID
+          <input id="acc-details-id" placeholder="1" />
+        </label>
+        <button onclick="getAccount()">Get Details</button>
+        <pre id="acc-details-result"></pre>
+      </div>
+    </div>
+
+    <!-- LLM Chat -->
+    <div class="card">
+      <h2>5. Ask LLM About Transactions</h2>
+      <label>Account ID
+        <input id="chat-account-id" placeholder="1" />
+      </label>
+      <label>Question
+        <textarea id="chat-question" placeholder="Explain my recent transactions in simple words."></textarea>
+      </label>
+      <button onclick="chat()">Ask LLM</button>
+      <pre id="chat-result"></pre>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:8000";
+
+    async function registerUser() {
+      const username = document.getElementById("reg-username").value;
+      const password = document.getElementById("reg-password").value;
+      const out = document.getElementById("reg-result");
+
+      try {
+        const res = await fetch(`${API_BASE}/users/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+
+        if (res.ok && data.id) {
+          // pre-fill user id field for account creation
+          document.getElementById("acc-user-id").value = data.id;
+        }
+      } catch (err) {
+        out.textContent = "Error: " + err;
+      }
+    }
+
+    async function createAccount() {
+      const user_id = Number(document.getElementById("acc-user-id").value);
+      const name = document.getElementById("acc-name").value;
+      const initial_balance = Number(document.getElementById("acc-balance").value || "0");
+      const out = document.getElementById("acc-result");
+
+      try {
+        const res = await fetch(`${API_BASE}/accounts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id, name, initial_balance })
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+
+        if (res.ok && data.id) {
+          // suggest IDs for transfer/chat
+          if (!document.getElementById("tr-from").value) {
+            document.getElementById("tr-from").value = data.id;
+          } else {
+            document.getElementById("tr-to").value = data.id;
+          }
+          document.getElementById("acc-details-id").value = data.id;
+          document.getElementById("chat-account-id").value = data.id;
+        }
+      } catch (err) {
+        out.textContent = "Error: " + err;
+      }
+    }
+
+    async function transfer() {
+      const from_account_id = Number(document.getElementById("tr-from").value);
+      const to_account_id = Number(document.getElementById("tr-to").value);
+      const amount = Number(document.getElementById("tr-amount").value);
+      const description = document.getElementById("tr-desc").value;
+      const out = document.getElementById("tr-result");
+
+      try {
+        const res = await fetch(`${API_BASE}/transfer`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ from_account_id, to_account_id, amount, description })
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = "Error:
